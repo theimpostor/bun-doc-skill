@@ -10,10 +10,10 @@ This reference tree mirrors Bun's official docs and is intended to be read selec
 
 ## Snapshot
 
-- Requested URL: `https://github.com/oven-sh/bun/tree/bun-v1.4.4/docs`
-- Resolved URL: `https://github.com/oven-sh/bun/tree/bun-v1.4.4/docs`
-- Git ref: `bun-v1.4.4`
-- Generated: `2026-10-23T20:18:24.716864+00:00`
+- Requested URL: `https://github.com/oven-sh/bun/tree/bun-v1.4.5/docs`
+- Resolved URL: `https://github.com/oven-sh/bun/tree/bun-v1.4.5/docs`
+- Git ref: `bun-v1.4.5`
+- Generated: `2026-11-27T17:02:01.455193+00:00`
 - Page count: `1380`
 
 ## Sections
