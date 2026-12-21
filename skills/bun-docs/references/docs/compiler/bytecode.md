@@ -1,5 +1,5 @@
 # Bytecode Caching
-Source: https://bun.com/docs/bundler/bytecode
+Source: https://bun.com/docs/compiler/bytecode
 
 Speed up JavaScript execution with bytecode caching in Bun's bundler
 

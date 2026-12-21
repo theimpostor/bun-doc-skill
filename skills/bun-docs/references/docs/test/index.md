@@ -204,6 +204,8 @@ test.failing.each([1, 2, 3])("chained qualifiers %d", input => {
 });
 ```
 
+`test.sequential` is an alias for `test.serial`, for Vitest compatibility.
+
 ## Retry failed tests
 
 Use the `--retry` flag to automatically retry failed tests up to a given number of times. If a test fails and then passes on a subsequent attempt, Bun reports it as passing.
@@ -275,6 +277,21 @@ bun test --seed 123456
 
 The `--seed` flag implies `--randomize`, so you don't need to specify both. The same seed always produces the same test execution order.
 
+### Shuffle one block with `describe.shuffle`
+
+`describe.shuffle()` runs the tests in one block, including nested blocks, in random order. You don't need `--randomize`. The summary prints the seed, and running with that `--seed` reproduces the block's order.
+
+**File:** `cart.test.ts`
+```ts
+import { describe, test } from "bun:test";
+
+describe.shuffle("cart", () => {
+  test("adds an item", () => {});
+  test("removes an item", () => {});
+  test("empties", () => {});
+});
+```
+
 ## Bail out with `--bail`
 
 Use the `--bail` flag to abort the test run after a given number of test failures. By default, Bun runs all tests and reports all failures, but in CI it can be preferable to stop early and reduce CPU usage.
@@ -315,6 +332,8 @@ Bun supports the following lifecycle hooks:
 | `beforeEach` | Runs before each test.      |
 | `afterEach`  | Runs after each test.       |
 | `afterAll`   | Runs once after all tests.  |
+| `aroundEach` | Wraps each test.            |
+| `aroundAll`  | Wraps all tests.            |
 
 Define hooks inside test files, or in a separate file preloaded with the `--preload` flag.
 
@@ -492,6 +511,24 @@ bun test <patterns>
 Type: `boolean`
 Type check the test files and everything they import. No test runs if there are type errors
 
+### `--runExternalCode`
+
+Type: `boolean`
+With `--check`: run the programs from `node_modules` that `contentMappers` in
+tsconfig.json lists. See [content mappers](/runtime/check#vue-svelte-astro-and-other-file-types)
+
+### `--aot`
+
+Type: `boolean`
+Compile the test files ahead of time, then run them. Experimental. See
+[Run your tests compiled](/compiler/debugging#run-your-tests-compiled)
+
+### `--no-compile-function-source`
+
+Type: `boolean`
+With `--aot`: don't embed function source code. `fn.toString()` returns
+`[native code]`
+
 ### `--timeout`
 
 Type: `number`; Default: `5000`
@@ -532,6 +569,25 @@ Exit the test suite after `NUMBER` failures. If you do not specify a number, it 
 Type: `number`; Default: `20`
 Maximum number of concurrent tests to execute at once (default 20)
 
+### `--environment`
+
+Type: `string`; Default: `node`
+The DOM that test files run with: `node` (no DOM), `jsdom` or `happy-dom`. A
+`@vitest-environment` or `@jest-environment` comment in a file overrides it
+
+### `--globals`
+
+Type: `string`; Default: `bun`
+Where `test`, `expect` and the other globals come from. With `bun`, a file that
+imports from `"vitest"` gets them from there and any other file gets them from `"bun:test"`.
+With `vitest`, every file gets them from `"vitest"`
+
+### `--react-compiler`
+
+Type: `boolean`
+Compile components and hooks with the React Compiler. Test files, preload scripts and `node_modules` are
+left alone
+
 ### Test Filtering
 
 ### `--todo`
@@ -557,6 +613,12 @@ console output.
 Type: `string`
 Output file path for the reporter format (required with --reporter=junit)
 
+### `--reporter-junit-suites`
+
+Type: `string`
+How --reporter=junit writes describe blocks. `nested` (the default) gives each block its own testsuite
+inside the file's testsuite. `flat` prefixes each test's name with its block names
+
 ### `--dots`
 
 Type: `boolean`
@@ -572,7 +634,7 @@ Generate a coverage profile
 ### `--coverage-reporter`
 
 Type: `string`; Default: `text`
-Report coverage in `text` and/or `lcov`. Defaults to `text`. Implies{" "}
+Report coverage in `text` and/or `lcov`. Defaults to `text`. Implies
 `--coverage`
 
 ### `--coverage-dir`

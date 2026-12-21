@@ -117,7 +117,7 @@ const data = Bun.YAML.parse(yaml);
 ```ts
 try {
   Bun.YAML.parse("invalid: yaml: content:");
-} catch (error) {
+} catch (error: any) {
   console.error("Failed to parse YAML:", error.message);
 }
 ```

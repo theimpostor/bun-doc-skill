@@ -36,15 +36,19 @@ SECTION_INFO = {
     },
     "guides-lint": {
         "title": "Guides: Linting",
-        "summary": "Use for migrating from ESLint or oxlint to `bun lint`; preserve the documented canary-only status.",
+        "summary": "Use for migrating from ESLint or oxlint to `bun lint`.",
     },
     "lint": {
         "title": "Linter",
-        "summary": "Use for `bun lint`, ESLint plugins, and individual lint rules. Search this overview for the rule name before opening its page; the linter is documented as canary-only.",
+        "summary": "Use for `bun lint`, ESLint plugins, and individual lint rules. Search this overview for the rule name before opening its page.",
     },
     "bundler": {
         "title": "Bundler",
-        "summary": "Use for `bun build`, executables, CSS bundling, HTML imports, hot reloading, minification, macros, and bundler plugins.",
+        "summary": "Use for `bun build`, `--library`, `--dts`, CSS bundling, HTML imports, hot reloading, minification, macros, and bundler plugins.",
+    },
+    "compiler": {
+        "title": "Compiler",
+        "summary": "Use for `bun compile` (ahead-of-time compilation), `bun build --compile`, single-file executables, bytecode caching, and debugging compiled programs.",
     },
     "getting-started": {
         "title": "Getting Started",
@@ -124,7 +128,7 @@ SECTION_INFO = {
     },
     "runtime": {
         "title": "Runtime",
-        "summary": "Use for `bun check`, Bun runtime APIs, `bunfig.toml`, file I/O, data formats such as XML and YAML, globals, compatibility, shell, plugins, workers, `Bun.ModuleGraph`, and built-in services.",
+        "summary": "Use for `bun check`, `bunfig.toml`, file I/O, data formats such as XML and YAML, globals, compatibility, shell, plugins, workers, `import.meta.glob`, `Bun.Archive`, `Bun.diff`, `Bun.ModuleGraph`, and other runtime APIs.",
     },
     "runtime-http": {
         "title": "Runtime HTTP",
@@ -140,7 +144,7 @@ SECTION_INFO = {
     },
     "test": {
         "title": "Test Runner",
-        "summary": "Use for core `bun test` documentation: writing tests, parallel and isolated runs, lifecycle hooks, mocks, snapshots, config, coverage, and reporters.",
+        "summary": "Use for `bun test`, Vitest compatibility, parallel and isolated runs, lifecycle hooks, mocks, snapshots, config, coverage, and reporters.",
     },
 }
 
@@ -218,9 +222,13 @@ def page_from_mdx(path: str, source: str, sources: dict[str, str]) -> Page:
             rf'^import {name} from "{re.escape(snippet_path)}";\s*$',
             "", body, flags=re.MULTILINE,
         )
-        body = re.sub(
-            rf"<{name}\s*/>", lambda _match: sources[snippet_path.lstrip("/")], body
-        )
+        snippet = sources[snippet_path.lstrip("/")]
+        if snippet_path.startswith("/snippets/cli/"):
+            # Only normalize JSX in CLI help. Lint rules show these expressions as examples.
+            snippet = snippet.replace('{" "}', " ").replace(r'{"\n"}', "\n")
+            snippet = re.sub(r'<a href="([^"]+)">([^<]+)</a>', r'[\2](\1)', snippet)
+            snippet = re.sub(r"<b>(.*?)</b>", r"**\1**", snippet)
+        body = re.sub(rf"<{name}\s*/>", lambda _match: snippet, body)
     # This JSX widget is site navigation; the local section overviews replace it.
     body = body.replace('import { GuidesList } from "/snippets/guides.jsx";', "")
     body = body.replace("<GuidesList />", "Browse the guide categories in [the reference index](../../index.md).")
@@ -692,7 +700,7 @@ def main() -> None:
     )
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--url", default=DEFAULT_URL, help="Bun llms-full docs source URL")
-    source.add_argument("--ref", help="Bun Git ref to read docs from, e.g. bun-v1.4.3")
+    source.add_argument("--ref", help="Bun Git ref to read docs from, e.g. bun-v1.5.0")
     parser.add_argument(
         "--references-dir",
         default=str(Path(__file__).resolve().parents[1] / "references"),

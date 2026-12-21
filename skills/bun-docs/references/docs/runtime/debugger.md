@@ -291,7 +291,7 @@ const fn = () => {
 
   try {
     myInner();
-  } catch (err) {
+  } catch (err: any) {
     console.log(err.stack);
     console.log("");
     console.log("-- captureStackTrace --");

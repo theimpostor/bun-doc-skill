@@ -1,6 +1,6 @@
 # Runtime
 
-Use for `bun check`, Bun runtime APIs, `bunfig.toml`, file I/O, data formats such as XML and YAML, globals, compatibility, shell, plugins, workers, `Bun.ModuleGraph`, and built-in services.
+Use for `bun check`, `bunfig.toml`, file I/O, data formats such as XML and YAML, globals, compatibility, shell, plugins, workers, `import.meta.glob`, `Bun.Archive`, `Bun.diff`, `Bun.ModuleGraph`, and other runtime APIs.
 
 Use this file to pick the most relevant Bun doc page before opening the page itself.
 
@@ -21,6 +21,7 @@ Use this file to pick the most relevant Bun doc page before opening the page its
 - [Cron](../docs/runtime/cron.md) - `runtime/cron`
 - [CSRF Protection](../docs/runtime/csrf.md) - `runtime/csrf`
 - [Debugging](../docs/runtime/debugger.md) - `runtime/debugger`
+- [Diff](../docs/runtime/diff.md) - `runtime/diff`
 - [Environment Variables](../docs/runtime/environment-variables.md) - `runtime/environment-variables`
 - [FFI](../docs/runtime/ffi.md) - `runtime/ffi`
 - [File I/O](../docs/runtime/file-io.md) - `runtime/file-io`

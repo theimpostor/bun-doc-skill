@@ -1,10 +1,11 @@
 {
-  "requested_url": "https://github.com/oven-sh/bun/tree/bun-v1.4.5/docs",
-  "resolved_url": "https://github.com/oven-sh/bun/tree/bun-v1.4.5/docs",
-  "generated_at": "2026-11-27T17:02:01.455464+00:00",
-  "page_count": 1380,
+  "requested_url": "https://github.com/oven-sh/bun/tree/bun-v1.5.0/docs",
+  "resolved_url": "https://github.com/oven-sh/bun/tree/bun-v1.5.0/docs",
+  "generated_at": "2026-12-21T18:51:35.460263+00:00",
+  "page_count": 1390,
   "sections": [
     "bundler",
+    "compiler",
     "format",
     "getting-started",
     "guides-binary",
@@ -34,5 +35,5 @@
     "runtime-templating",
     "test"
   ],
-  "source_ref": "bun-v1.4.5"
+  "source_ref": "bun-v1.5.0"
 }

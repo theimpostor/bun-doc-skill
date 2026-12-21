@@ -1,8 +1,8 @@
-# fetch with unix domain sockets in Bun
+# fetch with Unix domain sockets in Bun
 Source: https://bun.com/docs/guides/http/fetch-unix
 
 
-In Bun, `fetch()` can send HTTP requests over a [unix domain socket](https://en.wikipedia.org/wiki/Unix_domain_socket) with the `unix` option.
+In Bun, `fetch()` can send HTTP requests over a [Unix domain socket](https://en.wikipedia.org/wiki/Unix_domain_socket) with the `unix` option.
 
 **File:** `fetch-unix.ts`
 ```ts
@@ -16,9 +16,9 @@ console.log(body); // { ... }
 
 ---
 
-The `unix` option is the local file path to a unix domain socket. `fetch()` sends the request over that socket instead of a TCP connection. HTTPS is also supported: use the `https://` protocol in the URL instead of `http://`.
+The `unix` option is the local file path to a Unix domain socket. `fetch()` sends the request over that socket instead of a TCP connection. HTTPS is also supported: use the `https://` protocol in the URL instead of `http://`.
 
-To send a `POST` request to an API endpoint over a unix domain socket:
+To send a `POST` request to an API endpoint over a Unix domain socket:
 
 **File:** `fetch-unix.ts`
 ```ts

@@ -90,8 +90,8 @@ line 2',
 
 ```ts
 try {
-  JSON5.parse("{invalid}");
-} catch (error) {
+  Bun.JSON5.parse("{invalid}");
+} catch (error: any) {
   console.error("Failed to parse JSON5:", error.message);
 }
 ```

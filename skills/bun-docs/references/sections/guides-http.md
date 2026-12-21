@@ -8,7 +8,7 @@ Use this file to pick the most relevant Bun doc page before opening the page its
 
 - [Start a cluster of HTTP servers](../docs/guides/http/cluster.md) - `guides/http/cluster`
 - [Send an HTTP request using fetch](../docs/guides/http/fetch.md) - `guides/http/fetch`
-- [fetch with unix domain sockets in Bun](../docs/guides/http/fetch-unix.md) - `guides/http/fetch-unix`
+- [fetch with Unix domain sockets in Bun](../docs/guides/http/fetch-unix.md) - `guides/http/fetch-unix`
 - [Upload files via HTTP using FormData](../docs/guides/http/file-uploads.md) - `guides/http/file-uploads`
 - [Hot reload an HTTP server](../docs/guides/http/hot.md) - `guides/http/hot`
 - [Proxy HTTP requests using fetch()](../docs/guides/http/proxy.md) - `guides/http/proxy`

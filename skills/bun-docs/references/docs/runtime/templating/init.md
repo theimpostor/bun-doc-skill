@@ -63,53 +63,55 @@ bun init <folder?>
 ### `--yes`
 
 Type: `boolean`
-{" "}
-Accept all default prompts without asking questions. Alias: `-y`{" "}
+
+Accept all default prompts without asking questions. Alias: `-y`
 ### `--minimal`
 
 Type: `boolean`
-{" "}
-Only initialize type definitions (skip app scaffolding). Alias: `-m`{" "}
+
+Only initialize type definitions (skip app scaffolding). Alias: `-m`
 
 ### Project Templates
 
 ### `--react`
 
 Type: `string|boolean`
-{" "}
+
 Scaffold a React project. When used without a value, creates a baseline React app.
-<br> Accepts values for presets:{" "}
+<br> Accepts values for presets:
 <ul>
-{" "}
+
 <li>
 `tailwind` – React app preconfigured with Tailwind CSS
-</li>{" "}
+</li>
 <li>
 `shadcn` – React app with `@shadcn/ui` and Tailwind CSS
-</li>{" "}
-</ul>{" "}
-Examples:{" "}
+</li>
+</ul>
+Examples:
 <pre>
 <code>
-bun init --react{"\n"}bun init --react=tailwind{"\n"}bun init --react=shadcn
+bun init --react
+bun init --react=tailwind
+bun init --react=shadcn
 </code>
-</pre>{" "}
+</pre>
 
 ### Output & Files
 
 ### `(result)`
 
 Type: `info`
-{" "}
-Initializes project files and configuration for the chosen options. Exact files vary by template.{" "}
+
+Initializes project files and configuration for the chosen options. Exact files vary by template.
 
 ### Help
 
 ### `--help`
 
 Type: `boolean`
-{" "}
-Print this help menu. Alias: `-h`{" "}
+
+Print this help menu. Alias: `-h`
 
 ### Examples
 

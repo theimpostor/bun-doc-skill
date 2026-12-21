@@ -1,6 +1,6 @@
 ---
 name: bun-docs
-description: Consult Bun's official documentation snapshot for runtime APIs, `bun` CLI commands, `bunfig.toml`, package management, bundling, type checking, formatting, linting, testing, deployment guides, and ecosystem integrations. Use this whenever the user asks how to do something with Bun, troubleshoot Bun-specific behavior, compare Bun to Node/npm, or wants Bun command or API guidance, even if they only mention a command like `bun install`, `bun test`, `bun build`, `bun check`, `bun fmt`, `bun lint`, `bunx`, `Bun.serve`, or a Bun config option.
+description: Consult Bun's official documentation snapshot for runtime APIs, `bun` CLI commands, `bunfig.toml`, package management, bundling, ahead-of-time compilation, type checking, formatting, linting, testing, deployment guides, and ecosystem integrations. Use this whenever the user asks how to do something with Bun, troubleshoot Bun-specific behavior, compare Bun to Node/npm, or wants Bun command or API guidance, even if they only mention a command like `bun install`, `bun test`, `bun build`, `bun compile`, `bun check`, `bun fmt`, `bun lint`, `bunx`, `Bun.serve`, or a Bun config option.
 ---
 
 # Bun Docs
@@ -28,12 +28,15 @@ Use this skill to answer Bun-specific questions from the bundled official docume
 - If the question is about installation, onboarding, or "what is Bun?", start with `references/sections/getting-started.md`.
 - If the request is about commands like `bun add`, `bun install`, `bun dedupe`, `bun prune`, `bun publish`, or registries, start with the package-manager section.
 - If the request is about `Bun.serve`, routing, TLS, cookies, or WebSockets, start with the runtime HTTP section.
-- If the request is about `bun build`, executables, CSS, HTML imports, minification, macros, or plugins, start with the bundler section.
-- If the request is about parallel or isolated tests, lifecycle hooks, mocks, snapshots, coverage, or reporters, start with the test runner section.
+- For executables or bytecode caching, start with `references/sections/compiler.md`. Distinguish experimental ahead-of-time compilation with `bun compile` from stable `bun build --compile`.
+- For `bun build`, `--library`, `--dts`, CSS, HTML imports, minification, macros, or plugins, start with the bundler section.
+- For parallel or isolated tests, lifecycle hooks, mocks, snapshots, coverage, or reporters, start with the test runner section. For differences between `vitest` and `bun:test` imports, open `references/docs/test/writing-tests.md`.
 - If the request is about Bun's built-in support for XML, YAML, JSON5, JSONL, TOML, or Markdown, start with the runtime section.
 - If the request is about `bun check` or `--check` before running, building, or testing, open `references/docs/runtime/check.md`.
 - If the request is about `bun fmt` or formatter configuration, open `references/docs/format/index.md`; for Prettier or oxfmt migration, start with `references/sections/guides-format.md`.
-- If the request is about `bun lint`, open `references/docs/lint/index.md` and preserve its documented canary-only status. For a specific rule, search `references/sections/lint.md` by rule name rather than reading the entire rule catalog. For ESLint or oxlint migration, start with `references/sections/guides-lint.md`.
+- For `bun lint`, open `references/docs/lint/index.md`. For a specific rule, search `references/sections/lint.md` by rule name. For ESLint or oxlint migration, start with `references/sections/guides-lint.md`.
+- For `Bun.diff`, open `references/docs/runtime/diff.md`.
+- For `import.meta.glob`, open `references/docs/runtime/module-resolution.md`.
 - If the request is about `Bun.FetchSession`, connection pools, or fetch proxies, open `references/docs/runtime/networking/fetch.md`.
 - If the request is about `Bun.ModuleGraph`, open `references/docs/runtime/module-graph.md` and preserve its experimental status and lifecycle caveats.
 - If the request is a recipe-style question like deployment, framework setup, file conversion, or HTTP examples, start with the relevant guides section.

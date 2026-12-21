@@ -128,7 +128,7 @@ As in npm, `publishConfig.registry` replaces the default registry only. A regist
 }
 ```
 
-Credentials are the ones configured for that registry, the same as when it is the default registry: a `//registry.myorg.example/:_authToken=...` line in `.npmrc`, or a registry with the same URL in `bunfig.toml` or `.npmrc`. When there are none, the credentials of the registry the package would otherwise have been published to are used only if the pinned registry has the same origin; otherwise `bun publish` fails with a missing authentication error instead of sending them to a different registry.
+Bun uses the credentials configured for that registry: a `//registry.myorg.example/:_authToken=...` line in `.npmrc`, or a registry with the same URL in `bunfig.toml` or `.npmrc`. If there are none, it uses the credentials of the registry the package would otherwise go to, but only when both are on the same origin. Otherwise `bun publish` fails with a missing authentication error, rather than send them to another registry.
 
 As in npm, `publishConfig` is read like the name and the version: from the `package.json` that the `prepublishOnly`, `prepack` and `prepare` scripts leave behind.
 
@@ -352,6 +352,16 @@ Path to Certificate Authority certificate file
 
 Type: `boolean`
 Use the system's trusted certificate authorities
+
+### `--use-openssl-ca`
+
+Type: `boolean`
+Use OpenSSL's default CA store instead of the bundled one
+
+### `--use-bundled-ca`
+
+Type: `boolean`
+Use bundled CA store
 
 **File:** `Inline`
 ```bash

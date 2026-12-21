@@ -50,6 +50,8 @@ jsxFragment = "Fragment"
 jsxImportSource = "react"
 ```
 
+A field that you set here [takes precedence](/runtime/jsx#configuration) over the same field in your project's `tsconfig.json`, so set only the fields that you want to change. In `bun build`, the [mode](/bundler#development) chooses between `"react-jsx"` and `"react-jsxDEV"`.
+
 Refer to the tsconfig docs for more information on these fields.
 
 - [`jsx`](https://www.typescriptlang.org/tsconfig#jsx)
@@ -107,6 +109,8 @@ Bun supports the following loaders:
 - `ts`
 - `tsx`
 - `css`
+- `local-css`
+- `global-css`
 - `file`
 - `json`
 - `toml`
@@ -114,6 +118,9 @@ Bun supports the following loaders:
 - `napi`
 - `base64`
 - `dataurl`
+- `binary`
+- `empty`
+- `copy`
 - `text`
 
 ### `telemetry`
@@ -208,6 +215,50 @@ Same as the top-level `preload` field, but only applies to `bun test`.
 [test]
 preload = ["./setup.ts"]
 ```
+
+### `test.environment`
+
+The DOM that test files run with. One of `"happy-dom"`, `"jsdom"`, or `"node"` for no DOM. Default `"node"`. A `// @vitest-environment <name>` comment in a test file overrides it. See [DOM testing](/test/dom#test-environments).
+
+**File:** `bunfig.toml`
+```toml
+[test]
+environment = "happy-dom"
+```
+
+Equivalent CLI flag: `--environment`. It overrides the `bunfig.toml` value.
+
+### `test.globals`
+
+Which module `test`, `expect` and the other globals come from. Default `"bun"`.
+
+- `"bun"`: a file that imports anything from `"vitest"` gets them from `"vitest"`. Any other file gets them from `"bun:test"`.
+- `"vitest"`: every file gets them from `"vitest"`, like `globals: true` in a Vitest project.
+
+**File:** `bunfig.toml`
+```toml
+[test]
+globals = "vitest"
+```
+
+Equivalent CLI flag: `--globals`. It overrides the `bunfig.toml` value.
+
+### `test.reactCompiler`
+
+Compile components and hooks with Bun's built-in React Compiler. Default `false`. Experimental.
+
+- `true`: every JavaScript and TypeScript file, except test files, preload scripts and `node_modules`.
+- An array of folders or glob patterns: only the files in them.
+- A table with `include` and `exclude`: the files that `include` matches and `exclude` doesn't.
+
+**File:** `bunfig.toml`
+```toml
+[test.reactCompiler]
+include = ["src", "packages/ui"]
+exclude = ["**/*.stories.*"]
+```
+
+Equivalent CLI flag: `--react-compiler`. See [React Compiler](/test/configuration#react-compiler).
 
 ### `test.pathIgnorePatterns`
 
@@ -375,6 +426,18 @@ retry = 3
 
 The `--retry` CLI flag overrides this setting.
 
+### `test.clearMocks`
+
+Clear every mock function's calls and results before each test. Default `false`, or `true` for tests that use `test` from `"vitest"`.
+
+**File:** `bunfig.toml`
+```toml
+[test]
+clearMocks = true
+```
+
+`mockReset`, `restoreMocks`, `unstubEnvs` and `unstubGlobals` work the same way. They call `vi.resetAllMocks()`, `vi.restoreAllMocks()`, `vi.unstubAllEnvs()` and `vi.unstubAllGlobals()` before each test. Default `false`.
+
 ### `test.concurrentTestGlob`
 
 Test files matching this glob pattern run all of their tests concurrently, as if you passed the `--concurrent` flag.
@@ -426,6 +489,22 @@ junit = "test-results.xml"
 ```
 
 CI systems and other tools can consume the report.
+
+#### `test.reporter.junitSuites`
+
+How the JUnit report represents `describe` blocks. Default `"nested"`.
+
+- `"nested"`: each block gets its own `<testsuite>` inside its file's `<testsuite>`.
+- `"flat"`: each file gets one `<testsuite>`, and each test's name is prefixed with the names of its blocks.
+
+**File:** `bunfig.toml`
+```toml
+[test.reporter]
+junit = "test-results.xml"
+junitSuites = "flat"
+```
+
+Equivalent to the `--reporter-junit-suites` flag.
 
 ## Linter
 
@@ -647,6 +726,7 @@ Every flag that makes sense as a default is also a key, in camelCase: `--max-war
 | `maxWarnings`                   | number                                | `--max-warnings`                                    |
 | `denyWarnings`                  | boolean                               | `--deny-warnings`                                   |
 | `quiet`                         | boolean                               | `--quiet`                                           |
+| `verbose`                       | boolean                               | `--verbose`                                         |
 | `silent`                        | boolean                               | `--silent`                                          |
 | `format`                        | name                                  | `-f`, `--format`                                    |
 | `all`                           | boolean                               | `--all`                                             |
@@ -1220,7 +1300,9 @@ hoistPattern = ["*"]
 
 ### `install.hoist`
 
-When using the `"isolated"` linker, Bun creates `node_modules/.bun/node_modules`. This fallback directory contains a symlink for every dependency name, or only for the names matching `install.hoistPattern` when one is set. The directory sits on the upward resolution path of every package in the store, so a package can still resolve dependencies it never declared ("phantom dependencies"). Set `hoist = false` to skip creating this directory entirely. An undeclared import from a store package then fails unless the imported package is linked at the project root `node_modules` (a direct dependency, a `publicHoistPattern` match, or a workspace package). The root `node_modules` stays on the resolution path because `.bun` lives inside it. The project's own `node_modules` symlinks are unchanged. Default `true`. Equivalent to pnpm's `hoist` setting, including this root-`node_modules` caveat; takes precedence over `install.hoistPattern`.
+When using the `"isolated"` linker, Bun creates `node_modules/.bun/node_modules`, a fallback folder with a symlink for every dependency, or only for the names that match `install.hoistPattern`. It sits above every package in the store, so a package can still import dependencies it never declared. Default `true`.
+
+Set `hoist = false` to leave it out. An undeclared import from a package in the store then fails, unless the imported package is linked in the root `node_modules`, which is above the store too: a direct dependency, a `publicHoistPattern` match or a workspace package. The same as pnpm's `hoist` setting. It takes precedence over `install.hoistPattern`.
 
 This setting only applies to the `"isolated"` linker. Hoisted installs are unaffected: there the flat `node_modules` tree is the layout itself, not something this switch controls.
 
