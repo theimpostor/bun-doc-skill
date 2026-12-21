@@ -140,6 +140,21 @@ Load environment variables from the specified file(s)
 Type: `number`
 Only install packages published at least N seconds ago (security feature)
 
+### `--use-system-ca`
+
+Type: `boolean`
+Use the system's trusted certificate authorities during installation
+
+### `--use-openssl-ca`
+
+Type: `boolean`
+Use OpenSSL's default CA store instead of the bundled one during installation
+
+### `--use-bundled-ca`
+
+Type: `boolean`
+Use bundled CA store during installation
+
 ### `--trust`
 
 Type: `boolean`

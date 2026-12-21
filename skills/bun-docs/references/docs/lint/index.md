@@ -4,9 +4,6 @@ Source: https://bun.com/docs/lint/index
 Bun's fast, built-in linter for JavaScript, TypeScript, and JSX
 
 
-> Note
-`bun lint` is only in [canary builds](/installation#canary-builds) of Bun. Run `bun upgrade --canary` to get one.
-
 Bun ships with a fast, built-in linter. There's nothing to install and nothing to configure.
 
 - 1,000+ rules from ESLint, typescript-eslint, React, import, unicorn, jsx-a11y, Jest, Vitest, and more
@@ -337,7 +334,7 @@ bun lint [flags] [files, directories, or globs]
 ### `--rule`
 
 Type: `string`
-Set a rule for this run: `--rule 'eqeqeq: [error, smart]'`. Turn off a plugin:{" "}
+Set a rule for this run: `--rule 'eqeqeq: [error, smart]'`. Turn off a plugin:
 `--rule 'unicorn/*: off'`
 
 ### `--type-aware`
@@ -404,7 +401,7 @@ Lint ignored files too
 ### `-f, --format`
 
 Type: `string`; Default: `pretty`
-`pretty`, `stylish`, `json`, `unix`, `github`,{" "}
+`pretty`, `stylish`, `json`, `unix`, `github`,
 `junit`, `checkstyle`, `gitlab`, `sarif`, or `agent`
 
 ### `-o, --output-file`
@@ -416,6 +413,11 @@ Write the report to a file
 
 Type: `boolean`
 Report errors only
+
+### `--verbose`
+
+Type: `boolean`
+Print every note, also in a run that passes
 
 ### `--max-warnings`
 

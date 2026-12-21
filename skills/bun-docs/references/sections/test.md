@@ -1,6 +1,6 @@
 # Test Runner
 
-Use for core `bun test` documentation: writing tests, parallel and isolated runs, lifecycle hooks, mocks, snapshots, config, coverage, and reporters.
+Use for `bun test`, Vitest compatibility, parallel and isolated runs, lifecycle hooks, mocks, snapshots, config, coverage, and reporters.
 
 Use this file to pick the most relevant Bun doc page before opening the page itself.
 

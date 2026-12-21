@@ -8,9 +8,9 @@ Bun includes a fast JavaScript and TypeScript minifier. Depending on the codebas
 
 ## CLI Usage
 
-### Enable all minification
+### Enable minification
 
-Use the `--minify` flag to enable all minification modes:
+Use the `--minify` flag to minify the output:
 
 ```bash
 bun build ./index.ts --minify --outfile=out.js
@@ -22,6 +22,8 @@ The `--minify` flag enables:
 - Syntax minification
 - Identifier minification
 
+It does not enable [restructuring](#restructuring).
+
 ### Production mode
 
 The `--production` flag automatically enables minification:
@@ -30,10 +32,7 @@ The `--production` flag automatically enables minification:
 bun build ./index.ts --production --outfile=out.js
 ```
 
-The `--production` flag also:
-
-- Sets `process.env.NODE_ENV` to `production`
-- Enables the production-mode JSX import & transform
+Without it, `bun build` still [builds for production](/bundler#development), but doesn't minify.
 
 ### Granular control
 
@@ -61,7 +60,7 @@ When using Bun's bundler programmatically, configure minification through the `m
 await Bun.build({
   entrypoints: ["./index.ts"],
   outdir: "./out",
-  minify: true, // Enable all minification modes
+  minify: true, // Minify whitespace, syntax and identifiers
 });
 ```
 
@@ -225,7 +224,7 @@ typeof x<'u'
 
 ### Number formatting
 
-**Mode:** `--minify-syntax`
+**Mode:** `--minify-whitespace`
 
 Formats numbers in the most compact representation.
 
@@ -236,6 +235,9 @@ Formats numbers in the most compact representation.
 1000000
 1.0
 -42.0
+0.5
+0.0001
+1000000000001
 ```
 
 **File:** `Output`
@@ -245,6 +247,9 @@ Formats numbers in the most compact representation.
 1e6
 1
 -42
+.5
+1e-4
+0xe8d4a51001
 ```
 
 ### Arithmetic constant folding
@@ -734,6 +739,26 @@ const x = /*@__PURE__*/ expensive();
 // removed entirely
 ```
 
+A `/*@__NO_SIDE_EFFECTS__*/` annotation on a function declaration, or on a `const` that holds a function, marks every call to it in the same file as pure. Without `--minify-restructure`, only calls outside of functions are marked, and only when bundling. With `--splitting`, calls outside of functions are never marked.
+
+**File:** `Input`
+```ts
+/*@__NO_SIDE_EFFECTS__*/
+function define(options) {
+  return register(options);
+}
+const unused = define({});
+```
+
+**File:** `Output`
+```js
+// removed entirely
+```
+
+Bun ignores the annotation inside a legal comment (`/*!`, `//!`, `@license` or `@preserve`).
+
+Bun ignores the annotation on a function declaration if the file assigns to that name in any scope, or calls `eval`.
+
 ### Identifier renaming
 
 **Mode:** `--minify-identifiers`
@@ -998,12 +1023,12 @@ Inlines property access for objects with a single property.
 
 **File:** `Input`
 ```ts
-({fn: () => console.log('hi')}).fn
+({a: 1}).a
 ```
 
 **File:** `Output`
 ```js
-() => console.log('hi')
+1
 ```
 
 ### String charCodeAt constant folding
@@ -1151,7 +1176,7 @@ throw new Error();
 
 **File:** `Output`
 ```js
-throw(console.log(x),new Error());
+throw console.log(x),Error();
 ```
 
 ### TypeScript enum cross-module inlining
@@ -1207,7 +1232,7 @@ Uses expression body syntax when an arrow function only returns a value.
 **File:** `Output`
 ```js
 () => x
-a => a + 1
+(a) => a + 1
 ```
 
 ### Object property shorthand
@@ -1285,6 +1310,135 @@ void 0;
 void 0;
 ```
 
+## Restructuring
+
+`--minify-restructure` also rewrites branches, loops and calls, for output that is about 1% smaller. It implies `--minify-syntax`.
+
+```bash
+bun build ./index.ts --minify --minify-restructure --outfile=out.js
+```
+
+```ts
+await Bun.build({
+  entrypoints: ["./index.ts"],
+  outdir: "./out",
+  minify: { whitespace: true, identifiers: true, restructure: true },
+});
+```
+
+> Warning
+Restructuring changes what `fn.toString()` returns. Some libraries read that text to decide how to call a function, and can behave differently without reporting an error. For that reason, `--minify`, `minify: true` and `--production` do not enable it.
+
+Restructuring inlines more variables, so `--define` and `--env` can also replace a read like `env.KEY` after `const env = process.env`. It treats a `--define` value like `api.method` as a plain variable, without a getter or a `this`.
+
+### Conditions
+
+Turns `if` statements into expressions, and shortens conditional expressions.
+
+**File:** `Input`
+```ts
+if (x) a();
+if (x) {} else b();
+x ? true : false
+x ? x : y
+(x, y) => x != null ? x : y
+(x, y) => x != null ? x[y] : undefined
+```
+
+**File:** `Output`
+```js
+x&&a();
+x||b();
+!!x
+x||y
+(x,y)=>x??y
+(x,y)=>x?.[y]
+```
+
+### Control flow optimization
+
+Merges early exits, shortens loops, and removes the parts of `switch`, `try` and labeled statements that do nothing.
+
+**File:** `Input`
+```ts
+function f(x) { if (x) return a; return b; }
+function g(x) { if (!x) return; a(); }
+while (true) { if (done()) break; step(); }
+switch ("prod") { case "dev": a(); break; case "prod": b(); }
+try { a(); } catch (error) {} finally {}
+```
+
+**File:** `Output`
+```js
+function f(x){return x?a:b}
+function g(x){x&&a()}
+for(;!done();)step();
+b();
+try{a()}catch{}
+```
+
+### Call folding
+
+Folds calls of built-in methods on constants. In a bundle, a call that returns a string stays, because such calls are used to hide a path from the bundler.
+
+**File:** `Input`
+```ts
+String.fromCharCode(65)
+f(...[a, b])
+```
+
+**File:** `Output`
+```js
+"A"
+f(a,b)
+```
+
+### Cross-module constant inlining
+
+When bundling, inlines the short constants (numbers, booleans, `null`, `undefined`, strings of up to 3 characters) at the start of a file without imports, and folds the operators around them.
+
+**File:** `Input`
+```ts
+// flags.ts
+export const DEBUG = false;
+// index.ts
+import { DEBUG } from "./flags";
+console.log(DEBUG ? "debug" : "release");
+```
+
+**File:** `Output`
+```js
+console.log("release");
+```
+
+### Empty and identity function inlining
+
+When bundling, replaces calls to a function declaration that is empty or only returns its argument.
+
+**File:** `Input`
+```ts
+function noop() {}
+function identity(x) {
+  return x;
+}
+noop(first());
+console.log(identity(second()));
+```
+
+**File:** `Output`
+```js
+first();console.log(second());
+```
+
+## Assumptions
+
+`--minify-syntax` and `--minify-restructure` assume that:
+
+- Built-ins such as `String.fromCharCode` and the array iterator are not replaced.
+- Reading a global variable twice gives the same value, and reading a standard one such as `window` does not throw outside of a `try`.
+- Converting a value to a string does not assign to a variable of the code that converts it.
+- No value is `document.all`, which is loosely equal to `null`.
+
 ## Keep Names
 
 To keep original function and class names for debugging while minifying identifiers, use the `--keep-names` flag:
@@ -1306,11 +1460,15 @@ await Bun.build({
 });
 ```
 
-`--keep-names` preserves the `.name` property on functions and classes while still minifying the identifiers themselves.
+`--keep-names` preserves the `.name` property on functions and classes while still minifying identifiers. It also applies without minification, when Bun renames a function or class because another file in the bundle uses the same name.
+
+A local function or class keeps its identifier where that takes little space. Bun sets each other name with `Object.defineProperty` or `Reflect.defineProperty`, which runs each time the function or class is created. Minified output typically grows by 3% to 13%. The text of a function never refers to a naming helper outside of it, so you can still send `fn.toString()` to a worker or a page.
+
+Bun sets no names in a file where `with` or a direct `eval` could give `Object` or `Reflect` another meaning. Without `--minify-restructure`, it sets none inside a destructuring pattern in a function, so a default value there loses a name that is one character long or clashes with another. A class without methods at the start of a method can lose its name too. In a bundle with `fastify-plugin`, which parses stack traces, it does not restore the name `plugin`.
 
 ## Combined Example
 
-Using all three minification modes together:
+Using whitespace, syntax and identifier minification together:
 
 **File:** `input.ts`
 ```ts

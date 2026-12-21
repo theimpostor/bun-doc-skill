@@ -239,7 +239,7 @@ The package's `prepare` script, which often builds `dist/`, runs only when the p
 
 ## Tarball dependencies
 
-A package name can correspond to a publicly hosted `.tgz` file. Bun downloads and installs the package from that tarball URL rather than from the package registry.
+A package name can correspond to a `.tgz` file at a URL. Bun downloads and installs the package from that tarball URL rather than from the package registry.
 
 ```sh
 bun add zod@https://registry.npmjs.org/zod/-/zod-3.21.4.tgz
@@ -256,7 +256,9 @@ bun add zod@https://registry.npmjs.org/zod/-/zod-3.21.4.tgz
 }
 ```
 
-A tarball URL can carry credentials, such as `https://user:password@example.com/zod-3.21.4.tgz`. Bun sends them as an `Authorization: Basic` header and requests the URL without them, like npm. The URL, credentials included, is written to `package.json` and to the lockfile. Percent-encode a character that cannot be written in a URL: the password `p@ss` is written `p%40ss`. Bun decodes the credentials before it sends them.
+Bun sends your configured credentials to a tarball URL that your project names. [`.npmrc`](/pm/npmrc) describes which ones apply. A tarball URL that only another package names gets no configured credentials.
+
+A tarball URL can also carry credentials, such as `https://user:password@example.com/zod-3.21.4.tgz`. Bun sends them as an `Authorization: Basic` header and requests the URL without them, like npm. The URL, credentials included, is written to `package.json` and to the lockfile. Percent-encode a character that cannot be written in a URL: the password `p@ss` is written `p%40ss`. Bun decodes the credentials before it sends them. When configured credentials also apply, Bun sends those instead, as npm does.
 
 ## Local paths
 
@@ -325,7 +327,7 @@ Only add dependencies to `package.json` if they are not already present
 ### `--catalog`
 
 Type: `string`
-Add the resolved version to the root `package.json` catalog and depend on it as `catalog:`;{" "}
+Add the resolved version to the root `package.json` catalog and depend on it as `catalog:`;
 `--catalog=NAME` targets `catalogs.NAME`
 
 ### `--filter`
@@ -396,7 +398,7 @@ Skip lifecycle scripts for all packages, including the project's `package.json` 
 ### `--analyze`
 
 Type: `boolean`
-Recursively analyze & install dependencies of files passed as arguments (using Bun's bundler). Alias:{" "}
+Recursively analyze & install dependencies of files passed as arguments (using Bun's bundler). Alias:
 `-a`
 
 ### Network & Registry
@@ -415,6 +417,16 @@ Same as `--ca`, but as a file path to the certificate
 
 Type: `boolean`
 Use the system's trusted certificate authorities
+
+### `--use-openssl-ca`
+
+Type: `boolean`
+Use OpenSSL's default CA store instead of the bundled one
+
+### `--use-bundled-ca`
+
+Type: `boolean`
+Use bundled CA store
 
 ### `--registry`
 

@@ -308,7 +308,7 @@ Control the shell used for `package.json` scripts. Supports either `bun` or `sys
 
 Type: `boolean`
 Open the Node.js-compatible REPL (`node:repl`). When combined with `-e`, starts the REPL and
-then evaluates the script. Under `--interactive`, `-e` is raw JavaScript (matching{" "}
+then evaluates the script. Under `--interactive`, `-e` is raw JavaScript (matching
 `node -i -e`). Use `bun repl` for TypeScript. Distinct from `bun repl`, which is
 Bun's native REPL.
 
@@ -316,6 +316,16 @@ Bun's native REPL.
 
 Type: `boolean`
 Use less memory, but run garbage collection more often
+
+### `--aot`
+
+Type: `boolean`
+Check the program like `bun compile` does, then run it with built-in objects read-only. Experimental
+
+### `--aot-allow-code-from-disk`
+
+Type: `boolean`
+With `--aot`: check the program like `bun compile --aot-allow-code-from-disk` does
 
 ### `--expose-gc`
 
@@ -356,7 +366,7 @@ Throw an error if `bun:ffi` `cc()` is called (disables the C compiler)
 ### `--unhandled-rejections`
 
 Type: `string`
-One of `strict`, `throw`, `warn`, `none`, or{" "}
+One of `strict`, `throw`, `warn`, `none`, or
 `warn-with-error-code`
 
 ### `--console-depth`
@@ -369,7 +379,13 @@ Set the default depth for `console.log` object inspection (default: 2)
 ### `--check`
 
 Type: `boolean`
-Type check before running. Nothing runs if there are type errors. See <a href="/runtime/check">bun check</a>
+Type check before running. Nothing runs if there are type errors. See [bun check](/runtime/check)
+
+### `--runExternalCode`
+
+Type: `boolean`
+With `--check`: run the programs from `node_modules` that `contentMappers` in
+tsconfig.json lists. See [content mappers](/runtime/check#vue-svelte-astro-and-other-file-types)
 
 ### `--watch`
 
@@ -433,7 +449,7 @@ Disable auto install in the Bun runtime
 ### `--install`
 
 Type: `string`; Default: `auto`
-Configure auto-install behavior. One of `auto` (default, auto-installs when no node_modules),{" "}
+Configure auto-install behavior. One of `auto` (default, auto-installs when no node_modules),
 `fallback` (missing packages only), `force` (always)
 
 ### `-i`
@@ -497,8 +513,8 @@ Remove function calls, e.g. `--drop=console` removes all `console.*` calls
 ### `--loader`
 
 Type: `string`
-Parse files with `.ext:loader`, e.g. `--loader .js:jsx`. Valid loaders: `js`,{" "}
-`jsx`, `ts`, `tsx`, `json`, `toml`, `text`,{" "}
+Parse files with `.ext:loader`, e.g. `--loader .js:jsx`. Valid loaders: `js`,
+`jsx`, `ts`, `tsx`, `json`, `toml`, `text`,
 `file`, `wasm`, `napi`. Alias: `-l`
 
 ### `--no-macros`
@@ -556,7 +572,7 @@ Set the maximum size of HTTP headers in bytes. Default is 16KiB
 ### `--dns-result-order`
 
 Type: `string`; Default: `verbatim`
-Set the default order of DNS lookup results. Valid orders: `verbatim` (default), `ipv4first`,{" "}
+Set the default order of DNS lookup results. Valid orders: `verbatim` (default), `ipv4first`,
 `ipv6first`
 
 ### `--use-system-ca`
@@ -567,7 +583,7 @@ Use the system's trusted certificate authorities
 ### `--use-openssl-ca`
 
 Type: `boolean`
-Use OpenSSL's default CA store
+Use OpenSSL's default CA store instead of the bundled one
 
 ### `--use-bundled-ca`
 

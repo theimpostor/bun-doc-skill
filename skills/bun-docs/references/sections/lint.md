@@ -1,6 +1,6 @@
 # Linter
 
-Use for `bun lint`, ESLint plugins, and individual lint rules. Search this overview for the rule name before opening its page; the linter is documented as canary-only.
+Use for `bun lint`, ESLint plugins, and individual lint rules. Search this overview for the rule name before opening its page.
 
 Use this file to pick the most relevant Bun doc page before opening the page itself.
 

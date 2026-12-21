@@ -106,36 +106,22 @@ The contents of `out/index.js` look something like this:
 // ...
 // ~20k lines of code
 // including the contents of `react-dom/client` and all its dependencies
-// this is where the $jsxDEV and $createRoot functions are defined
+// this is where the $jsx and $createRoot functions are defined
 
 // Component.tsx
 function Component(props) {
-  return $jsxDEV(
-    "h1",
-    {
-      children: props.message,
-    },
-    undefined,
-    false,
-    undefined,
-    this,
-  );
+  return $jsx("h1", {
+    children: props.message,
+  });
 }
 
 // index.tsx
 var rootNode = document.getElementById("root");
 var root = $createRoot(rootNode);
 root.render(
-  $jsxDEV(
-    Component,
-    {
-      message: "Sup!",
-    },
-    undefined,
-    false,
-    undefined,
-    this,
-  ),
+  $jsx(Component, {
+    message: "Sup!",
+  }),
 );
 ```
 
@@ -197,7 +183,7 @@ Plugins can override or extend the behavior described in this table. See [loader
 
 **Required**
 
-An array of paths corresponding to the entrypoints of your application. Bun generates one bundle per entrypoint.
+An array of paths corresponding to the entrypoints of your application. Bun generates one bundle per entrypoint. A path with a `*`, like `./src/**/*.ts`, stands for the files it matches, unless an `onResolve` plugin resolves it. Only `*` and `**` are wildcards, so `[id]` is a name. `**` does not follow symlinks to directories. With `--aot`, Bun reads a pattern as a full glob instead, so `{a,b}` and `[id]` are wildcards too, and `**` follows symlinks. An AOT build does not pass patterns to `onResolve`.
 
 ### JavaScript
 **File:** `build.ts`
@@ -327,6 +313,12 @@ for (const res of result.outputs) {
 
 When `outdir` is set, the `path` property on a `BuildArtifact` is the absolute path it was written to.
 
+### allowOverwrite
+
+Allows an output file to overwrite an input file. The CLI flag is `--allow-overwrite`.
+
+Without it, the build fails and writes nothing. There are two exceptions. Bun overwrites a file that a plugin loads, and logs a warning. With `--no-bundle`, an asset can overwrite another asset, which Bun reads first.
+
 ### target
 
 The intended execution environment for the bundle.
@@ -365,6 +357,32 @@ When you use `target: "bun"` and `format: "cjs"` together, the bundler adds the 
 ### node
 For bundles that run in Node.js. Prioritizes the `"node"` export condition when resolving imports. Bun does not
 polyfill the `Bun` global or the built-in `bun:*` modules.
+
+### cssTarget
+
+The oldest browsers to compile CSS for. Bun rewrites the [CSS features](/bundler/css#syntax-lowering) that one of these browsers lacks, and keeps the others as written.
+
+### JavaScript
+**File:** `build.ts`
+```ts
+await Bun.build({
+  entrypoints: ['./app.css'],
+  outdir: './out',
+  cssTarget: ['chrome120', 'firefox121', 'safari17.2'],
+})
+```
+### CLI
+```bash
+bun build ./app.css --outdir ./out --css-target chrome120,firefox121,safari17.2
+```
+
+Each entry is one of these:
+
+- `chrome`, `edge`, `firefox`, `ie`, `ios`, `opera` or `safari`, followed by a version
+- `es2015` to `es2023`, for the first browser versions that support that edition of ECMAScript
+- `esnext`, which names no browser. On its own, it turns the rewriting off.
+
+With `target: "browser"`, the default is `chrome111`, `edge111`, `firefox114`, `ios16.4` and `safari16.4`. With `target: "bun"` and `target: "node"`, the default is `esnext`. This option has no effect on JavaScript.
 
 ### format
 
@@ -410,13 +428,21 @@ await Bun.build({
 bun build ./index.tsx --outdir ./out --format cjs
 ```
 
+If you set `target` to `"node"`, the bundle ends with a line that lists its exports. The line never runs. Node.js reads it, so `import { add } from "./out/index.js"` works.
+
+**File:** `out/index.js`
+```js
+// Annotate the CommonJS export names for ESM import in node:
+0 && (module.exports = { add: null, version: null });
+```
+
 #### format: "iife" - IIFE
 
 To build an IIFE bundle, set `format` to `"iife"`. Bun wraps the bundle in an immediately invoked function expression and does not support exposing its exports under a global name.
 
 ### `jsx`
 
-Configures how JSX is compiled.
+Configures how JSX is compiled. An option that you set here [takes precedence](/runtime/jsx#configuration) over the same option in your project's `tsconfig.json`. In esbuild, `tsconfig.json` takes precedence.
 
 **Classic runtime example** (uses `factory` and `fragment`):
 
@@ -460,6 +486,22 @@ await Bun.build({
 bun build ./app.tsx --outdir ./out
 ```
 
+
+To leave JSX in the output for another tool to compile, set `runtime` to `"preserve"`. `"jsx": "preserve"` in `tsconfig.json` does not turn this on. You cannot combine it with `compile`, `bytecode` or `reactCompiler`.
+
+### JavaScript
+**File:** `build.ts`
+```ts
+await Bun.build({
+  entrypoints: ["./app.tsx"],
+  outdir: "./out",
+  jsx: { runtime: "preserve" },
+});
+```
+### CLI
+```bash
+bun build ./app.tsx --outdir ./out --jsx-runtime=preserve
+```
 
 ### splitting
 
@@ -532,13 +574,15 @@ Running this build with the JavaScript API results in the following files:
 
 The generated `chunk-dqmx6gc8.js` file contains the shared code. To avoid collisions, the file name includes a content hash by default. The `bun build` CLI names this chunk `entry-a-t268ez5g.js` instead of `chunk-<hash>.js`. Customize this with [`naming`](#naming).
 
-Each `import()` of a bundled JavaScript module also becomes its own chunk. Tree shaking applies to these chunks too: if every `import()` of a module lives in code that tree shaking removes — for example inside a function that is only called behind a [`define`](#define) or [`features`](#features) gate that evaluates to `false` — and nothing else in the live output imports the module, its chunk is not written and the module is absent from the [metafile](#metafile)'s `inputs` and `outputs`. Setting `treeShaking: false` keeps every `import()` chunk. This differs from esbuild, which emits a chunk for every reachable `import()` target.
+Each `import()` of a bundled JavaScript module also gets its own chunk. If tree shaking removes every `import()` of a module and nothing else imports it, Bun doesn't write the chunk. That happens, for example, to an `import()` in a function that is only called behind a [`define`](#define) or [`features`](#features) gate that is `false`. With `treeShaking: false`, Bun writes the chunk. esbuild, by contrast, writes a chunk for every `import()` it can reach.
 
-With `target: "bun"`, a `require()` of a bundled ES module becomes a chunk of its own as well. The call is emitted as `import.meta.require("./chunk-<hash>.js")` and stays synchronous — Bun evaluates the chunk when the call runs — so a `require()` inside a function that never runs keeps its module out of the startup working set entirely. Tree shaking treats these chunks like `import()` chunks. `require()` of a CommonJS module is unaffected and keeps returning `module.exports`. A `require()` cycle between such chunks follows Bun's runtime `require()` of an ES module: a module required again while its chunk is still being loaded sees the partially initialized CommonJS placeholder (`{}`) rather than the live bindings the in-chunk wrapper provides. For other targets — and with `splitRequire: false` (`--no-split-require`) — the required module is inlined into the calling chunk behind a lazy wrapper instead, because the call must return synchronously.
+With `target: "bun"`, a `require()` of a bundled ES module gets its own chunk too. The call stays synchronous: it becomes `import.meta.require("./chunk-<hash>.js")`, which runs the chunk when the call runs, so a `require()` in a function that never runs keeps its module out of startup. For other targets, or with `splitRequire: false` (`--no-split-require`), the module stays in the calling chunk behind a lazy wrapper. A `require()` of a CommonJS module isn't affected.
+
+In a `require()` cycle between such chunks, a module that is required again while its chunk is still loading gets a placeholder object that isn't filled in yet (`{}`), as with Bun's runtime `require()` of an ES module.
 
 #### Tree-shaking `import()` and `require()` results
 
-When the result of a string-literal `import()` or `require()` of an ES module is only ever used to read specific exports, the exports nobody reads are dropped from that module — and whatever only they depended on tree-shakes with them. This applies with and without `splitting`; the module is still loaded lazily, exactly where the call is written.
+When you only read specific exports from the result of a string-literal `import()` or `require()` of an ES module, the bundler drops the other exports, and the code that only they use. This works with and without `splitting`, and the module still loads lazily, where the call is written.
 
 **File:** `entry.ts`
 ```ts
@@ -548,9 +592,17 @@ const { parse } = require("./yaml"); // keeps `parse` (ES module targets only)
 await import("./polyfill"); // keeps only side effects
 ```
 
-Recognized uses: destructuring (`const { a, b: c, ...rest } = await import(x)`, also `let`/`var` and `export const { a } = …`), property access on the awaited value or on a local holding it (`(await import(x)).a`, `const ns = await import(x); ns.a; const { b } = ns`), `.then(({ a }) => …)` / `.then(ns => ns.a)` with an arrow function, per-element destructuring of `await Promise.all([import(x), import(y)])`, the same shapes for `require()`, and a bare `import(x);` / `await import(x);` / `require(x);` statement (nothing observed).
+Bun follows these uses of the result:
 
-The module keeps every export as soon as one use can't be followed: the namespace is passed, returned, stored, spread or iterated (`() => import(x)`, `fn(ns)`, `{ ...ns }`, `Object.keys(ns)`), accessed with a computed key (or `?.` directly on the `await import(x)` expression), handed to a non-arrow `.then` callback, reached via `import * as ns` elsewhere, or read under a direct `eval`. CommonJS targets always keep everything. The imported module itself is always evaluated; only with `"sideEffects": false` can a module it merely re-exports from be skipped when none of those re-exports are observed.
+- destructuring, as in `const { a, b: c, ...rest } = await import(x)`
+- property access on the result, or on a local that holds it: `(await import(x)).a`, `const ns = await import(x); ns.a`
+- `.then()` with an arrow function: `.then(({ a }) => …)`, `.then(ns => ns.a)`
+- destructuring of `await Promise.all([import(x), import(y)])`
+- a bare `import(x);` or `require(x);` statement, which keeps only the module's side effects
+
+As soon as one use can't be followed, the module keeps every export. That happens when the namespace is passed, returned, stored, spread or iterated (`fn(ns)`, `{ ...ns }`, `Object.keys(ns)`), read with a computed key or with `?.` (`ns?.a`), handed to a `.then()` callback that isn't an arrow function, imported with `import * as ns` elsewhere, or visible to a direct `eval`.
+
+CommonJS targets always keep every export. The imported module itself always runs.
 
 ### JavaScript
 **File:** `build.ts`
@@ -588,19 +640,25 @@ await Bun.build({
 bun build ./index.tsx --outdir ./out --splitting --min-chunk-size=16384
 ```
 
-Code splitting gives each distinct set of importers its own chunk, then folds chunks that are always loaded together: a module that `index.tsx` imports and that a lazily `import()`ed module also imports lives in the chunk of `index.tsx`, and the lazy chunk imports it from there, because the lazy module can only load after `index.tsx` has run. That fold never makes an entrypoint load more code, so it is always on.
+Code splitting gives each distinct set of importers its own chunk, then merges chunks that are always loaded together. A module that `index.tsx` and a lazily imported module both import goes in the chunk of `index.tsx`, because the lazy module can only load after it. That never makes an entrypoint load more code, so it's always on.
 
-Nothing folds into the chunk of an entrypoint whose name has no `[hash]` (the default `naming`). Whatever loads that file can add a query string to its URL (`index.js?v=123`), and an `import "./index.js"` in another chunk would then run the file a second time. The shared code goes into one hashed chunk next to the entrypoint. Entrypoints that an HTML file loads, and entrypoints with `[hash]` in `naming.entry`, still take the fold.
+An entrypoint whose file name has no `[hash]` (the default `naming`) takes no other chunk: whatever loads that file can add a query string to its URL (`index.js?v=123`), and an `import "./index.js"` in another chunk would then run it a second time. Its shared code goes into one hashed chunk next to it. Entrypoints that an HTML file loads still take the merge, and so do entrypoints with `[hash]` in `naming.entry`.
 
-`minChunkSize` goes further for chunks whose source files add up to fewer than this many bytes and whose modules run nothing at the top level: only declarations, `"sideEffects": false` in their `package.json`, a lazily initialized CommonJS/ESM wrapper, or an import of a CommonJS module (such as `react`) that is already initialized wherever the chunk's code ends up. Such a chunk folds into a chunk loaded by a superset of its importers. Everything it imports must already be loaded whenever that target is, or be side-effect free as well. The extra entrypoints then carry some unused definitions, capped at about 1.5% of what each entrypoint loaded to begin with. No side effect runs earlier than before and nothing lazy becomes eager. Because these rules bound what an entrypoint can end up loading, a large `minChunkSize` is reasonable.
+`minChunkSize` also merges a chunk whose source files add up to fewer than this many bytes into a chunk that is loaded wherever it is, and in more places. It does that only when the chunk's modules run nothing at the top level: only declarations, `"sideEffects": false`, or code behind a lazy wrapper.
 
-For `target: "browser"`, where every chunk is a request, 16 KiB is a good starting point.
+An import of a CommonJS module such as `react` initializes that module, so it counts as running something, unless a chunk that the target imports initializes it first. Everything else the chunk imports must be side-effect free too, or already loaded wherever the code ends up.
 
-A chunk that absorbs other chunks exports the symbols those chunks' importers need. An entrypoint that has exports of its own never absorbs one, so its module namespace stays as written; an entrypoint without exports can. With `--compile`, nothing folds into the entrypoint's own chunk.
+The other entrypoints then carry some definitions they don't use, at most about 1.5% more code each. No side effect runs earlier than before, and no lazily initialized CommonJS or ES module wrapper is initialized earlier, so a large `minChunkSize` is reasonable.
+
+For `target: "browser"`, where every chunk is a request, 16 KiB is a good start.
+
+An entrypoint with exports of its own never takes in another chunk, so its exports stay as written. With `--compile`, nothing merges into the entrypoint's chunk.
 
 ### modulePreload
 
-With `splitting` and `target: "browser"`, the browser would otherwise discover a chunk's own imports only after downloading and parsing it, one level per round trip. Bun writes a `<link rel="modulepreload">` into HTML entrypoints for every chunk the page's script statically imports, and every `import()` first inserts one for each chunk its target statically imports (transitively), so the whole dependency chain downloads in parallel. Outside a document (workers, server-side) the `import()` helper does nothing. Inserted links copy the nonce from a `<meta property="csp-nonce" nonce="...">` tag if the page has one. Enabled by default; set `modulePreload: false` (`--no-module-preload`) to emit plain `import()` calls and no links.
+With `splitting` and `target: "browser"`, a browser finds the imports of a chunk only after it downloads and parses the chunk, one round trip per level. So that the whole chain downloads in parallel, Bun adds a `<link rel="modulepreload">` to HTML entrypoints for each chunk the page's script statically imports, and each `import()` first adds links for the chunks its target statically imports, at every depth. Outside a document, as in a worker, `import()` adds no links.
+
+The links copy the nonce of a `<meta property="csp-nonce" nonce="...">` tag if the page has one. On by default. Set `modulePreload: false` (`--no-module-preload`) to emit plain `import()` calls and no links.
 
 ### plugins
 
@@ -616,6 +674,38 @@ await Bun.build({
 ```
 
 The runtime and the bundler share Bun's plugin system. See [plugins](/bundler/plugins).
+
+### development
+
+Builds are for production by default. Pass `development` for a development build.
+
+### JavaScript
+**File:** `build.ts`
+```ts
+await Bun.build({
+  entrypoints: ['./index.tsx'],
+  outdir: './out',
+  development: true, // default is false
+})
+```
+### CLI
+```bash
+bun build ./index.tsx --outdir ./out --development
+```
+
+|                                  | Default           | `development: true` |
+| -------------------------------- | ----------------- | ------------------- |
+| `process.env.NODE_ENV`           | `"production"`    | `"development"`     |
+| JSX                              | `jsx`             | `jsxDEV`            |
+| `.env` file for [`--env`](#env)  | `.env.production` | `.env.development`  |
+| `"development"` export condition | Off               | On, unless `--aot`  |
+
+- Setting `NODE_ENV` or passing `--watch` doesn't change the mode. To inline another file, like `.env.test`, pass `--env-file`.
+- If you pass no mode, a [`define`](#define) of `process.env.NODE_ENV` as `"development"` makes a development build. Another value, like `"staging"`, only replaces that expression.
+- [`minify`](#minify) and [`sourcemap`](#sourcemap) are off in both modes until you turn them on.
+- [`external`](#external) packages read `NODE_ENV` when the bundle runs. Set it to `production` there, or React's packages don't match.
+- Passing `--env=disable` to the CLI leaves `process.env.NODE_ENV` in the bundle. Bun and Node.js read it at runtime, and a browser throws.
+- In `Bun.build()`, the `NODE_ENV` that your script starts with still picks the `.env` file. For `.env.production`, run the script with `NODE_ENV=production`.
 
 ### env
 
@@ -726,17 +816,25 @@ bun build ./index.tsx --outdir ./out --sourcemap=linked
 | Value        | Description                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `"none"`     | Default. No sourcemap is generated.                                                                                                                                                                                                                                                                                                                                                             |
-| `"linked"`   | A separate `*.js.map` file is created alongside each `*.js` bundle using a `//# sourceMappingURL` comment to link the two. Requires `--outdir` to be set. You can customize the base URL in this comment with `--public-path`.<br><br>`js<br>// <bundled code here><br><br>//# sourceMappingURL=bundle.js.map<br>`                                                                        |
+| `"linked"`   | A separate `*.js.map` file is created alongside each `*.js` bundle using a `//# sourceMappingURL` comment to link the two. Requires `--outdir` or `--outfile`. You can customize the base URL in this comment with `--public-path`.<br><br>`js<br>// <bundled code here><br><br>//# sourceMappingURL=bundle.js.map<br>`                                                                   |
 | `"external"` | A separate `*.js.map` file is created alongside each `*.js` bundle without inserting a `//# sourceMappingURL` comment.<br><br>Generated bundles contain a debug id that can be used to associate a bundle with its corresponding sourcemap. This `debugId` is added as a comment at the bottom of the file.<br><br>`js<br>// <generated bundle code><br><br>//# debugId=<DEBUG ID><br>` |
 | `"inline"`   | A sourcemap is generated and appended to the end of the generated bundle as a base64 payload.<br><br>`js<br>// <bundled code here><br><br>//# sourceMappingURL=data:application/json;base64,<encoded sourcemap here><br>`                                                                                                                                                                 |
 
 The associated `*.js.map` sourcemap is a JSON file containing an equivalent `debugId` property.
 
+A CSS bundle gets a `*.css.map` sourcemap, which maps each rule to its source.
+
+### inputSourcemaps
+
+Follows the `sourceMappingURL` comment of each bundled file, so that the generated sourcemap points to the original source. The CLI flag is `--input-sourcemaps`. It is off by default, because reading the sourcemaps makes the build slower.
+
+Bun reads `data:` URLs, and local files in the same package or project. In code that a plugin returns, Bun only follows `data:` URLs. Bun ignores the sourcemap of a package if any of its sources is missing, or if it is far larger than the file. For a file outside the working directory, Bun reads missing sources only from the package or folder of that file, and ignores the sourcemap if one is still missing or if that folder contains the working directory. An invalid sourcemap does not fail the build. The development server, `--compile` and `--dts` do not follow these comments or generate CSS sourcemaps.
+
 ### minify
 
 Whether to enable minification. Default `false`.
 
-To enable all minification options:
+To minify whitespace, identifiers and syntax:
 
 ### JavaScript
 **File:** `build.ts`
@@ -772,6 +870,8 @@ await Bun.build({
 bun build ./index.tsx --outdir ./out --minify-whitespace --minify-identifiers --minify-syntax
 ```
 
+`restructure: true` (`--minify-restructure`) also rewrites branches, loops and calls. It changes what `fn.toString()` returns, so `minify: true` does not enable it. See [Restructuring](/bundler/minifier#restructuring).
+
 ### external
 
 A list of import paths to consider external. Defaults to `[]`.
@@ -790,7 +890,7 @@ await Bun.build({
 bun build ./index.tsx --outdir ./out --external lodash --external react
 ```
 
-An external import is not included in the final bundle. Instead, the bundler leaves the import statement as-is, to be resolved at runtime.
+An external import is not included in the final bundle. Instead, the bundler leaves the import statement as-is, to be resolved at runtime. With `target: "browser"`, an external Node.js builtin gets no polyfill. List each spelling that your code uses, such as `"path"` and `"node:path"`.
 
 For instance, consider the following entrypoint file:
 
@@ -851,7 +951,7 @@ bun build ./index.tsx --outdir ./out --external '*'
 
 ### packages
 
-Controls whether package dependencies are included in the bundle. Possible values: `bundle` (default), `external`. Bun treats any import whose path does not start with `.`, `..`, or `/` as a package.
+Controls whether package dependencies are included in the bundle. Possible values: `bundle` (default), `external`. Bun treats any import whose path does not start with `.`, `..`, or `/` as a package, unless `paths` in `tsconfig.json` maps it to a file.
 
 ### JavaScript
 **File:** `build.ts`
@@ -865,6 +965,10 @@ await Bun.build({
 ```bash
 bun build ./index.ts --packages external
 ```
+
+### preserveSymlinks
+
+By default the bundler follows a symlink to the real path of the file, and resolves that file's imports from there. With `preserveSymlinks: true` (`--preserve-symlinks`) it resolves them from where the link is, like the [Node.js flag](https://nodejs.org/api/cli.html#--preserve-symlinks). A file that is reached through two links is then bundled twice. A linked folder keeps the `tsconfig.json` of its real path.
 
 ### naming
 
@@ -1109,7 +1213,13 @@ var logo = "https://cdn.example.com/logo-a7305bdef.svg";
 
 ### define
 
-A map of global identifiers to be replaced at build time. Keys of this object are identifiers or dotted property paths such as `process.env.NODE_ENV`, and values are JSON strings, identifiers, or property paths that are inlined.
+A map of global identifiers to be replaced at build time. Keys of this object are identifiers or property paths such as `process.env.NODE_ENV` or `process.env["MY-VAR"]`. Values are JSON strings, bigints, identifiers, or property paths. A path can start with `this` or `import.meta`.
+
+- The key `a.b` also matches `a["b"]` and `a?.b`. The key `this` matches only a top-level `this`.
+- Bun resolves an identifier as if you had written it in place of the key, so it can refer to an import or a local variable.
+- Bun prints a path such as `a.b` as it is, so start it at a global. It reaches a variable named `a` only if Bun does not rename or remove that variable.
+- Bun reads a path with a reserved word, such as `example.in` or `ns.default`, as a string, unless it starts with `this` or `import.meta`.
+- Bun replaces the target of an assignment only with an identifier or a path, never with a constant.
 
 ### JavaScript
 **File:** `build.ts`
@@ -1185,9 +1295,45 @@ await Bun.build({
 bun build ./index.tsx --outdir ./out --footer '// built with love in SF'
 ```
 
+### legalComments
+
+Where to put legal comments in JavaScript and CSS. A legal comment starts with `//!` or `/*!`, or contains `@license` or `@preserve`.
+
+### JavaScript
+**File:** `build.ts`
+```ts
+await Bun.build({
+  entrypoints: ['./index.tsx'],
+  outdir: './out',
+  legalComments: 'linked',
+})
+```
+### CLI
+```bash
+bun build ./index.tsx --outdir ./out --legal-comments=linked
+```
+
+| Value        | Description                                                      |
+| ------------ | ---------------------------------------------------------------- |
+| `"none"`     | Remove them.                                                     |
+| `"inline"`   | Keep them in place.                                              |
+| `"eof"`      | Move them to the end of the file, without duplicates.            |
+| `"linked"`   | Move them to a `*.LEGAL.txt` file and link to it with a comment. |
+| `"external"` | Move them to a `*.LEGAL.txt` file.                               |
+
+By default, `//!` and `/*!` comments stay in place (in CSS, only those at the top of a file). The others are removed.
+
+### lineLimit
+
+Breaks lines soon after they reach this many bytes, for tools that struggle with long lines. Lines can still be longer. The CLI flag is `--line-limit`.
+
+### absPaths
+
+Where to use absolute instead of relative paths: `"code"` for the file names in the generated code, and `"metafile"` for the inputs and outputs in the metafile. The CLI flag is `--abs-paths=code,metafile`. `--aot` does not support `"metafile"`.
+
 ### drop
 
-Removes function calls from a bundle. For example, `--drop=console` removes all calls to `console.log`. Bun also removes the arguments to dropped calls, even if they have side effects. Dropping `debugger` removes all `debugger` statements.
+Removes function calls from a bundle. For example, `--drop=console` removes all calls to `console.log`. Bun also removes the arguments to dropped calls, even if they have side effects. `console.log.bind(console)` becomes a function that does nothing. Dropping `debugger` removes all `debugger` statements.
 
 ### JavaScript
 **File:** `build.ts`
@@ -1201,6 +1347,29 @@ await Bun.build({
 ### CLI
 ```bash
 bun build ./index.tsx --outdir ./out --drop console --drop debugger
+```
+
+### dropLabels
+
+Removes every labeled statement that has one of these labels. What only those statements use can be tree-shaken.
+
+**File:** `index.ts`
+```ts
+DEV: checkInvariants(); // removed
+```
+
+### JavaScript
+**File:** `build.ts`
+```ts
+await Bun.build({
+  entrypoints: ["./index.ts"],
+  outdir: "./out",
+  dropLabels: ["DEV", "TEST"],
+});
+```
+### CLI
+```bash
+bun build ./index.ts --outdir ./out --drop-labels=DEV,TEST
 ```
 
 ### check
@@ -1220,6 +1389,83 @@ await Bun.build({
 ```bash
 bun build ./index.tsx --outdir ./out --check
 ```
+
+A project can list [content mappers](/runtime/check#vue-svelte-astro-and-other-file-types) in `tsconfig.json`: programs from `node_modules` that turn files such as `.vue` files into TypeScript for the check. The check runs them only if you allow it.
+
+### JavaScript
+**File:** `build.ts`
+```ts
+await Bun.build({
+  entrypoints: ['./index.tsx'],
+  outdir: './out',
+  check: { runExternalCode: true },
+})
+```
+### CLI
+```bash
+bun build ./index.tsx --outdir ./out --check --runExternalCode
+```
+
+### dts
+
+Writes the types of a library beside its JavaScript, without running `tsc`. Bun type checks the entry points and everything they import first, as with [`check`](#check). A type error fails the build.
+
+### JavaScript
+**File:** `build.ts`
+```ts
+await Bun.build({
+  entrypoints: ['./src/index.ts'],
+  outdir: './dist',
+  dts: true,
+})
+```
+### CLI
+```bash
+bun build ./src/index.ts --outdir ./dist --dts
+```
+
+```txt
+  index.js       135 bytes  (entry point)
+  index.d.ts     123 bytes  (declaration)
+  index.aot.ts   232 bytes  (aot source)
+```
+
+| File           | Holds                                              | How many                 | Read by                        |
+| -------------- | -------------------------------------------------- | ------------------------ | ------------------------------ |
+| `index.js`     | The bundle                                         | One for each entry point | Every runtime and bundler      |
+| `index.d.ts`   | The types of what the source file exports          | One for each source file | Editors, `tsc`, `bun check`    |
+| `index.aot.ts` | `index.js` with the types of your sources put back | One for each entry point | [`bun compile`](/compiler/aot) |
+
+> Warning: The `.aot.ts` files are experimental.
+
+Bun writes the `.d.ts` file of an entry point beside its bundle. Every other `.d.ts` file is where its source file is relative to [`root`](#root). Where one imports another, Bun writes the file name that Node.js would need, so `"./area"` becomes `"./area.js"`. TypeScript finds `area.d.ts` under that name with every `moduleResolution`.
+
+Bun copies the hand-written `.d.ts` files that your types import. It adds these files when your types need them:
+
+| File                          | Holds                                                                                              |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `data.json.d.cts`             | The type of `data.json`                                                                            |
+| `_.svg.d.ts`                  | The types in your `declare module "*.svg"`                                                         |
+| `env.globals.d.ts`            | The global types in `env.d.ts`                                                                     |
+| `_node_modules/`              | The types of bundled packages                                                                      |
+| `_.._/`                       | The types of files outside `root`                                                                  |
+| `index-2.d.ts`, `index.d.cts` | The types of the entry point, if they don't match the bundle. `index.d.ts` re-exports what matches |
+
+Point `"types"` in your `package.json` at `index.d.ts`, and the `"aot"` condition of `"exports"` at `index.aot.ts`: see [Publish a library](/compiler/libraries). [`bun build --library`](/compiler/libraries) runs the same build and writes the `package.json` too.
+
+- **The CLI needs `--outdir`.** `Bun.build()` without `outdir` writes nothing and returns the files in `outputs`. They have `kind: "declaration"` or `kind: "aot-source"`.
+- **Add `outdir` to `exclude` in `tsconfig.json`.** Otherwise `bun check` and `tsc` see the globals that you publish twice.
+- **`dts` can't be used with `compile`.**
+- **An import that has no types stays as you wrote it,** like with `tsc`, and your users get `any`. Bun warns if it bundles the code and it's not in `dependencies`. To accept that, put `/** @ts-ignore */` above the import.
+- **A JavaScript entry point gets a `.d.ts` file only.** Bun copies the one that you wrote: the one beside it, or the one that `"types"` names in `package.json`. If there is none, Bun infers it from the code and its JSDoc comments.
+- **A JSON, TOML, YAML or XML entry point gets the type of its value.** To write the types of `data.yaml` yourself, put them in `data.d.yaml.ts` or `data.yaml.d.ts`. A date in TOML is `{}`. With `--no-bundle`, these entry points get no types.
+- **Some options leave out `index.aot.ts`.** With `--minify-identifiers` (which `--minify` includes), `--no-bundle`, `--sourcemap=inline` or a `--format` other than `esm`, Bun writes the `.d.ts` files and warns about the rest.
+
+```txt
+warn: the .aot.ts files that --aot compiles a package from are left out: they do not support --minify-identifiers yet
+```
+
+- **The bundle isn't byte for byte what you get without `dts`.** A `const` stays a `const`, dead code is removed, and `--minify-syntax` skips a few rewrites, so that `index.aot.ts` type checks like your sources.
 
 ### features
 
@@ -1326,9 +1572,7 @@ The bundler always loads `export *` re-exports (it never defers them) to avoid c
 
 ### Re-exported namespaces
 
-Property reads on an import that turns out to be a module namespace are linked straight to the export they name, the same as a named import. This covers namespaces reached indirectly:
-
-Each of these shapes of `lib.ts` qualifies:
+Property reads on an import that turns out to be a module namespace are linked straight to the export they name, the same as a named import. This also works for a namespace that is reached indirectly. Each of these shapes of `lib.ts` qualifies:
 
 ```ts
 // import { z } from "./lib";  z.object()
@@ -1353,15 +1597,23 @@ export function object() {}
 export * as default from "./lib";
 ```
 
-In each case the member access compiles to a direct reference to `object`, the `exports` object for `./external` is not created unless something else uses the namespace as a value (`Object.keys(z)`, `{ ...z }`, passing `z` around), and the exports you don't touch are tree-shaken. One level is resolved (`ns.a.b` binds `a`). Calling a function this way passes `undefined` as `this`, as with `import * as ns; ns.fn()`.
+In each case, `z.object()` compiles to a direct reference to `object`, and the exports you don't use are tree-shaken. Bun only creates the namespace object for `./external` if something uses `z` as a value, as in `Object.keys(z)`, `{ ...z }` or passing `z` around. One level is resolved: `ns.a.b` binds `a`. A call through the namespace passes `undefined` as `this`, as with `import * as ns; ns.fn()`.
 
 Assignments (`z.x = 1`), optional chains, and non-literal computed keys (`z[key]`) are left as property accesses; `z["object"]` is treated like `z.object`. `export default someImport` is followed only when it ends at a namespace; a default that snapshots a `let` export keeps snapshot semantics.
 
-The same applies to the default import of a CommonJS module whose `exports.x = ...` assignments the bundler lifted to ES module exports, such as `react` and `scheduler`. The default import of a CommonJS module is its `module.exports`, which is that module's namespace, so `import React from "react"; React.useState()` compiles to a direct call of the lifted `useState` binding. This holds while every use of `React` reads, calls or assigns one of its properties: `React.useState`, `React[key]`, `const { useState } = React`. A write, `React.useLayoutEffect = React.useEffect`, goes through a namespace object whose setters assign the lifted binding, so every importer sees the new value, the same as a write to `module.exports`. Code that holds `React` itself as a value (`fn(React)`, `Object.keys(React)`, `const R = React`, a re-export) or deletes one of its properties can change the object in ways a namespace object cannot pass on to the lifted bindings (`Object.defineProperty`, `delete`, `Object.freeze`). The module then keeps its CommonJS wrapper and the default import is the real `module.exports` object. This rule looks at `import React from` only. `ns.default` on `import * as ns`, the `default` of an `import()` and the `this` of a call like `React.fn()` are still the namespace object of a module that stays lifted. `React.default`, and `ns.default` on `import * as ns`, is the lifted `default` export when the module has one, and otherwise the namespace itself, as `module.exports` is in Node. A module that sets both `exports.__esModule` and `exports.default` keeps its CommonJS wrapper when the importer is not an ES module by type (`.mjs`, `.mts`, or `"type": "module"`), because the default import then depends on that flag at run time. An `import()` of a module that does not set both resolves to that same namespace object as `default`, with or without code splitting.
+The same applies to the default import of a CommonJS module whose `exports.x = ...` assignments the bundler turned into ES module exports, such as `react` and `scheduler`. `import React from "react"; React.useState()` compiles to a direct call of `useState`, as long as every use of `React` reads, calls or assigns one of its properties: `React.useState`, `React[key]`, `const { useState } = React`.
+
+Unlike a call through an ES module namespace, `React.fn()` passes `React` as `this`, as a call on `module.exports` would. A write such as `React.useLayoutEffect = React.useEffect` reaches every importer, as a write to `module.exports` would.
+
+When code uses `React` itself as a value (`fn(React)`, `Object.keys(React)`, `const R = React`, a re-export) or deletes one of its properties, the module keeps its CommonJS wrapper, and the default import is the real `module.exports` object. So does a module that sets both `exports.__esModule` and `exports.default`, unless the importer is an ES module by type (`.mjs`, `.mts` or `"type": "module"`), because its default import then depends on that flag at run time.
 
 ### deprecatedNamespaceObjectSetters
 
-Default `true`. When a namespace object does have to be created, each property currently gets a getter and a setter; the setter accepts `ns.foo = value` without throwing (reads still return the module's binding). Set this to `false` to emit getter-only namespace objects, which is what a future Bun release will do unconditionally. The namespace of a lifted CommonJS module is not affected: it stands in for `module.exports`, so its setters assign the lifted bindings either way.
+Default `false`. When Bun has to create a namespace object, each property gets a getter only, so `ns.foo = value` throws a `TypeError` in strict mode, as it does for the namespace object of an ES module that isn't bundled.
+
+Set this to `true` to give each property a setter as well, as Bun did before version 1.5. The setter accepts `ns.foo = value` without throwing, but reads still return the module's binding. A future Bun release will remove this option.
+
+The namespace of a lifted CommonJS module isn't affected: it stands in for `module.exports`, so its setters assign the lifted bindings either way.
 
 ### JavaScript
 **File:** `build.ts`
@@ -1369,12 +1621,12 @@ Default `true`. When a namespace object does have to be created, each property c
 await Bun.build({
   entrypoints: ['./index.tsx'],
   outdir: './out',
-  deprecatedNamespaceObjectSetters: false,
+  deprecatedNamespaceObjectSetters: true,
 })
 ```
 ### CLI
 ```bash
-bun build ./index.tsx --outdir ./out --no-deprecated-namespace-object-setters
+bun build ./index.tsx --outdir ./out --deprecated-namespace-object-setters
 ```
 
 ### metafile
@@ -1507,7 +1759,7 @@ interface BuildOutput {
 }
 
 interface BuildArtifact extends Blob {
-  kind: "entry-point" | "chunk" | "asset" | "sourcemap" | "bytecode";
+  kind: "entry-point" | "chunk" | "asset" | "sourcemap" | "bytecode" | "declaration" | "aot-source";
   path: string;
   loader: Loader;
   hash: string | null;
@@ -1638,7 +1890,7 @@ bun build ./cli.tsx --outfile mycli --compile
 ./mycli
 ```
 
-See [standalone executables](/bundler/executables).
+See [standalone executables](/compiler/executables).
 
 ## Logs and errors
 
@@ -1715,6 +1967,7 @@ interface BuildConfig {
   entrypoints: string[]; // list of file path
   outdir?: string; // output directory
   target?: Target; // default: "browser"
+  cssTarget?: string | string[]; // the oldest browsers to compile CSS for
   /**
    * Output module format. Top-level await is only supported for `"esm"`.
    *
@@ -1730,7 +1983,7 @@ interface BuildConfig {
    * JSX configuration object for controlling JSX transform behavior
    */
   jsx?: {
-    runtime?: "automatic" | "classic";
+    runtime?: "automatic" | "classic" | "preserve";
     importSource?: string;
     factory?: string;
     fragment?: string;
@@ -1756,6 +2009,7 @@ interface BuildConfig {
   define?: Record<string, string>;
   loader?: { [k in string]: Loader };
   sourcemap?: "none" | "linked" | "inline" | "external" | boolean; // default: "none", true -> "inline"
+  inputSourcemaps?: boolean; // default: false
   /**
    * package.json `exports` conditions used when resolving imports
    *
@@ -1776,12 +2030,14 @@ interface BuildConfig {
    *   For example, `"MY_PUBLIC_*"` will only include env vars starting with "MY_PUBLIC_"
    */
   env?: "inline" | "disable" | `${string}*`;
+  development?: boolean; // default false
   minify?:
     | boolean
     | {
         whitespace?: boolean;
         syntax?: boolean;
         identifiers?: boolean;
+        restructure?: boolean;
       };
   /**
    * Ignore dead code elimination/tree-shaking annotations such as @__PURE__ and package.json
@@ -1789,14 +2045,17 @@ interface BuildConfig {
    * annotations in libraries.
    */
   ignoreDCEAnnotations?: boolean;
+  /** Use the path of a symlink instead of the real path of its target. */
+  preserveSymlinks?: boolean;
   /**
    * Force emitting @__PURE__ annotations even if minify.whitespace is true.
    */
   emitDCEAnnotations?: boolean;
   /**
-   * Emit a setter per property on bundled module namespace objects (default).
-   * @deprecated set to `false` for getter-only namespace objects; this becomes
-   * the only behavior in a future release.
+   * Emit a setter per property on bundled module namespace objects.
+   * @deprecated namespace objects are getter-only by default, and this option
+   * will be removed in a future release.
+   * @default false
    */
   deprecatedNamespaceObjectSetters?: boolean;
 
@@ -1841,11 +2100,20 @@ interface BuildConfig {
    * `// made with bun!`
    */
   footer?: string;
+  absPaths?: Array<"code" | "log" | "metafile">;
+  lineLimit?: number;
+  legalComments?: "none" | "inline" | "eof" | "linked" | "external";
+  allowOverwrite?: boolean;
 
   /**
    * Drop function calls to matching property accesses.
    */
   drop?: string[];
+
+  /**
+   * Remove every labeled statement that has one of these labels.
+   */
+  dropLabels?: string[];
 
   /**
    * - When set to `true`, the returned promise rejects with an AggregateError when a build failure happens.
@@ -1860,15 +2128,33 @@ interface BuildConfig {
    * A type error fails the build like any other build error.
    * Equivalent to `--check` in the CLI.
    *
+   * `runExternalCode` also runs the content mappers that tsconfig.json lists.
+   * Equivalent to `--check --runExternalCode` in the CLI.
+   *
    * @default false
    */
-  check?: boolean;
+  check?: boolean | { runExternalCode?: boolean };
+
+  /**
+   * Write a declaration file (`.d.ts`) for each source file, and each JavaScript
+   * output file once more with its types kept (`.aot.ts`), for `bun compile`.
+   * Implies `check`. Equivalent to `--dts` in the CLI.
+   *
+   * @default false
+   */
+  dts?: boolean;
 
   /**
    * Custom tsconfig.json file path to use for path resolution.
    * Equivalent to `--tsconfig-override` in the CLI.
    */
   tsconfig?: string;
+
+  /**
+   * Like `tsconfig`, but the contents of the file instead of its path.
+   * Equivalent to `--tsconfig-raw` in the CLI.
+   */
+  tsconfigRaw?: string | TSConfig;
 
   outdir?: string;
 }
@@ -1883,12 +2169,32 @@ interface BuildArtifact extends Blob {
   path: string;
   loader: Loader;
   hash: string | null;
-  kind: "entry-point" | "chunk" | "asset" | "sourcemap" | "bytecode";
+  kind: "entry-point" | "chunk" | "asset" | "sourcemap" | "bytecode" | "declaration" | "aot-source";
   sourcemap: BuildArtifact | null;
 }
 
 type Loader =
-  "js" | "jsx" | "ts" | "tsx" | "css" | "json" | "jsonc" | "toml" | "yaml" | "text" | "file" | "napi" | "wasm" | "html";
+  | "js"
+  | "jsx"
+  | "ts"
+  | "tsx"
+  | "css"
+  | "json"
+  | "jsonc"
+  | "toml"
+  | "yaml"
+  | "text"
+  | "base64"
+  | "dataurl"
+  | "binary"
+  | "empty"
+  | "copy"
+  | "local-css"
+  | "global-css"
+  | "file"
+  | "napi"
+  | "wasm"
+  | "html";
 
 interface BuildOutput {
   outputs: BuildArtifact[];
@@ -1935,6 +2241,17 @@ bun build <entry points>
 Type: `boolean`
 Set `NODE_ENV=production` and enable minification
 
+### `--development`
+
+Type: `boolean`
+Set `NODE_ENV=development`. The default is `production`
+
+### `--tsconfig-raw`
+
+Type: `string`
+Use this JSON in place of every `tsconfig.json`. Paths in it are relative to the working directory.
+`--check` and `--dts` do not read it, and `--aot` does not support it
+
 ### `--bytecode`
 
 Type: `boolean`
@@ -1949,6 +2266,12 @@ How many levels of nested functions to compile to bytecode ahead of time (a non-
 
 Type: `boolean`
 With `--bytecode`: skip the build-time bytecode optimization passes
+
+### `--bytecode-order`
+
+Type: `string`
+With `--compile --bytecode`: lay the bytecode out by the order files that a run of the executable wrote
+with `BUN_BYTECODE_ORDER_OUT`. Comma-separated or repeated, most important first
 
 ### `--target`
 
@@ -1991,7 +2314,14 @@ Write a markdown file with a visualization of the module graph (LLM-friendly)
 ### `--sourcemap`
 
 Type: `string`; Default: `none`
-Generate source maps. One of `linked`, `inline`, `external`, or `none`
+Generate source maps. One of `linked`, `inline`, `external`, or `none`.
+With `--aot`, only `external` has an effect. It does what `--obfuscate` does, but
+functions and classes keep their `name`
+
+### `--input-sourcemaps`
+
+Type: `boolean`
+Follow the sourcemaps of input files back to their original sources
 
 ### `--banner`
 
@@ -2003,10 +2333,32 @@ Add a banner to the output (e.g. `"use client"` for React Server Components)
 Type: `string`
 Add a footer to the output (e.g. `// built with bun!`)
 
+### `--allow-overwrite`
+
+Type: `boolean`
+Allow output files to overwrite input files
+
+### `--legal-comments`
+
+Type: `string`
+Where to put license comments. One of `none`, `inline`, `eof`, `linked`,
+or `external`. `--compile` does not support the last two
+
+### `--line-limit`
+
+Type: `number`
+Break lines soon after they reach this many bytes
+
+### `--abs-paths`
+
+Type: `string`
+Where to use absolute paths. A comma-separated list of `code`, `log`, and `metafile`.
+`--aot` does not support `metafile`
+
 ### `--format`
 
 Type: `string`; Default: `esm`
-Module format of the output bundle. One of `esm`, `cjs`, or `iife`. Defaults to{" "}
+Module format of the output bundle. One of `esm`, `cjs`, or `iife`. Defaults to
 `cjs` when `--bytecode` is used.
 
 ### File Naming
@@ -2076,6 +2428,11 @@ Fail the build on any dynamic import()/require() specifier that cannot be resolv
 Type: `string`; Default: `bundle`
 How to treat dependencies: `external` or `bundle`
 
+### `--preserve-symlinks`
+
+Type: `boolean`
+Resolve the imports of a symlinked file from where the link is
+
 ### `--no-bundle`
 
 Type: `boolean`
@@ -2086,23 +2443,40 @@ Transpile only — do not bundle
 Type: `boolean`
 Chunk CSS files together to reduce duplication (only when multiple entry points import CSS)
 
+### `--css-target`
+
+Type: `string`
+The oldest browsers to compile CSS for, such as `chrome120,safari17`. `esnext` compiles nothing
+away
+
 ### Minification & Optimization
+
+### `--tree-shaking`
+
+Type: `string`
+Remove unused top-level code: `true` or `false`. Defaults to `true` unless
+`--no-bundle` is used
+
+### `--drop-labels`
+
+Type: `string`
+Remove statements with these labels, e.g. `--drop-labels=DEV,TEST`
 
 ### `--emit-dce-annotations`
 
 Type: `boolean`; Default: `true`
 Re-emit Dead Code Elimination annotations. Disabled when `--minify-whitespace` is used
 
-### `--no-deprecated-namespace-object-setters`
+### `--deprecated-namespace-object-setters`
 
 Type: `boolean`
-Emit getter-only module namespace objects (assigning to a property throws, like a real namespace). This becomes the
-default in a future release
+Give module namespace objects a setter per export, so assigning to a property doesn't throw. This was the default
+before Bun 1.5 and is removed in a future release
 
 ### `--minify`
 
 Type: `boolean`
-Enable all minification options
+Minify syntax, whitespace and identifiers
 
 ### `--minify-syntax`
 
@@ -2119,10 +2493,46 @@ Minify whitespace
 Type: `boolean`
 Minify variable and function identifiers
 
+### `--minify-restructure`
+
+Type: `boolean`
+Also rewrite branches, loops and calls. Changes what `fn.toString()` returns. Not part of
+`--minify`
+
 ### `--keep-names`
 
 Type: `boolean`
 Preserve original function and class names when minifying
+
+### Libraries
+
+```bash
+bun build --library [flags] [entry points]
+```
+
+Builds [a package to publish](/compiler/libraries#publish-a-package-with-its-types). Without an entry point, it builds the TypeScript files that `"exports"` in `package.json` points to. `dependencies` stay imports, and `devDependencies` are bundled. To pass the flag to a `"build"` script instead, use `bun run build --library`.
+
+### `--library`
+
+Type: `boolean`
+Build a package to publish: JavaScript, `.d.ts` files and a `package.json`. Implies
+`--dts`. Cannot be used with `--compile`, `--bytecode` or `--no-bundle`
+
+### `--outdir`
+
+Type: `string`; Default: `dist`
+With `--library`: the folder to write the package to. It cannot be the project's own folder
+
+### `--target`
+
+Type: `string`; Default: `node`
+With `--library`: `node`, `browser` or `bun`
+
+### `--format`
+
+Type: `string`; Default: `esm`
+With `--library`: `esm` or `cjs`. A `cjs` package has no
+`.aot.ts` files
 
 ### Development Features
 
@@ -2130,6 +2540,18 @@ Preserve original function and class names when minifying
 
 Type: `boolean`
 Type check the entry points and everything they import. Nothing is bundled if there are type errors
+
+### `--runExternalCode`
+
+Type: `boolean`
+With `--check`: run the programs from `node_modules` that `contentMappers` in
+tsconfig.json lists. See [content mappers](/runtime/check#vue-svelte-astro-and-other-file-types)
+
+### `--dts`
+
+Type: `boolean`
+Write declaration files (`.d.ts`), and each output file with its types kept (`.aot.ts`), to
+`--outdir`. Implies `--check`
 
 ### `--watch`
 
@@ -2144,7 +2566,7 @@ Don’t clear the terminal when rebuilding with `--watch`
 ### `--react-fast-refresh`
 
 Type: `boolean`
-Enable React Fast Refresh transform (for development testing)
+Enable React Fast Refresh transform. Requires `--development`
 
 ### `--react-compiler`
 
@@ -2164,6 +2586,97 @@ Generate a standalone Bun executable containing the bundle
 Type: `string`
 Prepend arguments to the standalone executable’s `execArgv`
 
+### `--disallow-code-generation-from-strings`
+
+Type: `string`
+In the standalone executable, `eval()` and `new Function()` throw an `EvalError`,
+like Node.js's flag of the same name. `=strict` also blocks every other way to run code from a string.
+Requires `--compile`
+
+### `--aot`
+
+Type: `boolean`
+Compile JavaScript and TypeScript to machine code at build time. Requires `--compile`.
+`--format` has no effect with it, and it cannot be combined with `--bytecode`. Experimental
+
+### `--explain`
+
+Type: `string`
+With `--aot`: list the code that compiled to a slow path, worst first, with a fix for each.
+`--explain=json` prints one object per line. Other reports: `guards`, `guards-json`,
+`trim`
+
+### `--aot-huge-heap`
+
+Type: `boolean`
+With `--aot`: remove the 32 GB heap limit per thread. The executable uses more memory and runs slower
+
+### `--no-compile-function-source`
+
+Type: `boolean`
+With `--aot`: don't embed function source code. `fn.toString()` returns
+`[native code]`
+
+### `--no-compile-runtime`
+
+Type: `boolean`
+With `--aot`: write the compiled program without the Bun runtime. The same `bun` runs it with
+`--aot-program-file`
+
+### `--compile-inspector`
+
+Type: `boolean`
+With `--aot`: let a debugger attach to the executable. Makes it larger and slower
+
+### `--aot-allow-code-from-disk`
+
+Type: `boolean`
+With `--aot`: let `import()`, `require()` and `new Worker()` load code
+that isn't in the executable from disk at run time. Makes it larger and slower
+
+### `--aot-order`
+
+Type: `string`
+With `--aot`: lay the executable out by the order file that runs of it wrote (
+`--aot-record-order`), so that it starts faster from a cold disk. Takes a list of files, most important
+first
+
+### `--aot-record-order`
+
+Type: `boolean`
+With `--aot`: build an executable that writes an order file when it runs with
+`BUN_AOT_ORDER_OUT`
+
+### `--aot-harden`
+
+Type: `string`
+With `--aot`: make a bug in the compiler harder to turn into a memory bug. Takes a list of
+`proof-checks` and `bounds-checks`. The executable runs slower
+
+### `--compile-in-place`
+
+Type: `boolean`
+With `--aot`: keep modules at their paths on disk and load anything that wasn't compiled from there. The
+executable only runs on the machine that built it, and reads `.env` and `bunfig.toml`
+
+### `--obfuscate`
+
+Type: `boolean`
+With `--aot`: strip function names and source locations from the executable and write them to
+`<outfile>.map`. The `name` of every function and class is empty, and
+`fn.toString()` returns `[native code]`
+
+### `--trim`
+
+Type: `boolean`
+Remove the Bun and Node.js APIs your code never calls from the executable. Requires `--compile`.
+Experimental
+
+### `--trim-locales`
+
+Type: `string`
+Keep only these locales, such as `en,de-AT`. Implies `--trim`
+
 ### `--compile-jit-policy`
 
 Type: `number`; Default: `1`
@@ -2173,7 +2686,7 @@ JIT tier-up threshold scale the executable starts with; `1` is the normal JIT po
 ### `--compile-autoload-dotenv`
 
 Type: `boolean`; Default: `true`
-Enable autoloading of `.env` files in the standalone executable
+Enable autoloading of `.env` files in the standalone executable. Off by default with `--aot`
 
 ### `--no-compile-autoload-dotenv`
 
@@ -2183,7 +2696,8 @@ Disable autoloading of `.env` files in the standalone executable
 ### `--compile-autoload-bunfig`
 
 Type: `boolean`; Default: `true`
-Enable autoloading of `bunfig.toml` in the standalone executable
+Enable autoloading of `bunfig.toml` in the standalone executable. Off by default with `--aot` or
+`--trim`
 
 ### `--no-compile-autoload-bunfig`
 
@@ -2218,7 +2732,7 @@ Path to a Bun executable to use for cross-compilation instead of downloading
 ### `--asset`
 
 Type: `string`
-Embed a file or directory into the compiled executable under its basename; a directory keeps its internal tree, so{" "}
+Embed a file or directory into the compiled executable under its basename; a directory keeps its internal tree, so
 `--asset ./static/public` embeds `public/...` (requires `--compile`)
 
 ### Windows Executable Details
@@ -2263,7 +2777,7 @@ Set the Windows executable copyright notice
 ### `--app`
 
 Type: `boolean`
-<b>(EXPERIMENTAL)</b> Build a web app for production using Bun Bake
+**(EXPERIMENTAL)** Build a web app for production using Bun Bake
 
 ### `--debug-dump-server-files`
 

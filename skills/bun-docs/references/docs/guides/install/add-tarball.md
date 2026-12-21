@@ -2,7 +2,7 @@
 Source: https://bun.com/docs/guides/install/add-tarball
 
 
-Bun's package manager can install any publicly available tarball URL as a dependency of your project.
+Bun's package manager can install a tarball URL as a dependency of your project. If the URL needs credentials, see [Tarball dependencies](/pm/cli/add#tarball-dependencies).
 
 ```sh
 bun add zod@https://registry.npmjs.org/zod/-/zod-3.21.4.tgz

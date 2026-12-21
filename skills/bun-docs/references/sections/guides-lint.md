@@ -1,6 +1,6 @@
 # Guides: Linting
 
-Use for migrating from ESLint or oxlint to `bun lint`; preserve the documented canary-only status.
+Use for migrating from ESLint or oxlint to `bun lint`.
 
 Use this file to pick the most relevant Bun doc page before opening the page itself.
 

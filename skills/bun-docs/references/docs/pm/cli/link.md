@@ -159,7 +159,7 @@ Skip verifying integrity of newly downloaded packages
 ### `--backend`
 
 Type: `string`
-Platform-specific optimizations for installing dependencies. One of `clonefile`, `hardlink`,{" "}
+Platform-specific optimizations for installing dependencies. One of `clonefile`, `hardlink`,
 `symlink`, or `copyfile`
 
 ### `--linker`
@@ -194,6 +194,16 @@ Same as `--ca`, but as a file path to the certificate
 
 Type: `boolean`
 Use the system's trusted certificate authorities
+
+### `--use-openssl-ca`
+
+Type: `boolean`
+Use OpenSSL's default CA store instead of the bundled one
+
+### `--use-bundled-ca`
+
+Type: `boolean`
+Use bundled CA store
 
 ### `--registry`
 
